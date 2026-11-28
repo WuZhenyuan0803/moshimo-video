@@ -6,7 +6,8 @@
 import React, {useEffect, useState} from 'react';
 import {Audio, Sequence, continueRender, delayRender, interpolate, staticFile} from 'remotion';
 import type {VoiceManifest} from '../engine/narration';
-import {FPS, mainFrameOf, segmentLengths} from '../engine/timemap';
+import {OUTRO} from '../config/outro';
+import {FPS, mainFrameOf, outroStartFrame, segmentLengths} from '../engine/timemap';
 import type {ThemeConfig} from '../engine/types';
 
 /**
@@ -25,6 +26,19 @@ export const useVoiceManifest = (theme: ThemeConfig): VoiceManifest | null => {
       .finally(() => continueRender(handle));
   }, [handle, theme.id, theme.voice?.speaker]);
   return m;
+};
+
+/** public/ にファイルがあるか（無ければ false。エンディングの音声などに使う） */
+export const useStaticExists = (file: string): boolean => {
+  const [ok, setOk] = useState(false);
+  const [handle] = useState(() => delayRender(`check ${file}`));
+  useEffect(() => {
+    fetch(staticFile(file), {method: 'HEAD'})
+      .then((r) => setOk(r.ok))
+      .catch(() => setOk(false))
+      .finally(() => continueRender(handle));
+  }, [file, handle]);
+  return ok;
 };
 
 /** ナレーション中は BGM を下げる（ダッキング） */
@@ -66,7 +80,7 @@ const BgmSection: React.FC<{from: number; len: number; name: string; volume: num
   );
 };
 
-export const AudioTrack: React.FC<{theme: ThemeConfig; voice: VoiceManifest | null}> = ({theme, voice}) => {
+export const AudioTrack: React.FC<{theme: ThemeConfig; voice: VoiceManifest | null; outroVoice?: boolean}> = ({theme, voice, outroVoice}) => {
   const seg = segmentLengths(theme);
   const duckK = theme.voice?.duck ?? 0.4;
   const duck = (f: number) => duckAt(voice, f, duckK);
@@ -106,6 +120,21 @@ export const AudioTrack: React.FC<{theme: ThemeConfig; voice: VoiceManifest | nu
       {theme.captions.map((c, i) => (c.t > 2.8 ? <Sfx key={`c${i}`} at={mainFrameOf(theme, c.t)} name="pop" volume={0.25} /> : null))}
       {(theme.scale ?? []).map((s, i) => (i > 0 ? <Sfx key={`sc${i}`} at={mainFrameOf(theme, s.t)} name="levelup" volume={0.6} /> : null))}
       <Sfx at={mainFrameOf(theme, theme.ending.t)} name="ending" volume={0.9} />
+      {/* ---- 共通エンディング ---- */}
+      {seg.outro > 0 ? (
+        <>
+          {Array.from({length: 9}, (_, i) => (
+            <Sfx key={`ot${i}`} at={outroStartFrame(theme) + Math.round((OUTRO.countStart + (i / 9) * (OUTRO.countEnd - OUTRO.countStart) * 0.8) * FPS)} name="tick" volume={0.5} />
+          ))}
+          <Sfx at={outroStartFrame(theme) + Math.round(OUTRO.countEnd * FPS)} name="levelup" volume={0.7} />
+          <Sfx at={outroStartFrame(theme) + Math.round(OUTRO.tap * FPS)} name="pop" volume={0.9} />
+          {outroVoice ? (
+            <Sequence from={outroStartFrame(theme) + Math.round(OUTRO.voiceAt * FPS)} durationInFrames={Math.round((seg.outro - OUTRO.voiceAt) * FPS)} layout="none">
+              <Audio src={staticFile(OUTRO.voiceFile)} volume={OUTRO.voiceVolume} />
+            </Sequence>
+          ) : null}
+        </>
+      ) : null}
       {/* ---- ナレーション ---- */}
       {(voice?.lines ?? []).map((l) => (
         <Sequence key={l.id} from={Math.round(l.at * FPS)} durationInFrames={Math.ceil((l.duration + 0.5) * FPS)} layout="none">

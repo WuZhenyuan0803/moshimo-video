@@ -297,6 +297,8 @@ export interface ThemeConfig {
   voice?: VoiceDef;
   /** 字幕に出さない追加のナレーション */
   narration?: NarrationLine[];
+  /** false にすると共通エンディング（チャンネル登録の呼びかけ）を付けない */
+  outro?: boolean;
   /** 範囲内だけ強くなる場（重力など） */
   field?: FieldDef;
   /** テーマ固有の3Dオブジェクト（発生源の装置、エフェクトなど） */

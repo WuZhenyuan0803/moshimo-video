@@ -3,7 +3,9 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
-import {AudioTrack, useVoiceManifest} from '../audio/AudioTrack';
+import {AudioTrack, useStaticExists, useVoiceManifest} from '../audio/AudioTrack';
+import {OUTRO} from '../config/outro';
+import {EndCard} from '../ui/EndCard';
 import {cameraAt} from '../camera/shots';
 import {EndingCard, HUD, VoiceCredit, RewindOverlay, TeaserOverlay, TitleCard, TransitionOverlay, whipFilter} from '../ui/HUD';
 import {hash1} from './math';
@@ -30,7 +32,9 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
   const f = frameAt(sim, m.t);
   const cam = cameraAt(sim, m.t, f.shake, f);
   const rewinding = m.segment === 'rewind';
-  const filter = [rewinding ? 'saturate(0.35) contrast(1.25) brightness(1.1) hue-rotate(-12deg)' : '', whipFilter(cam.shot, cam.local) ?? ''].join(' ').trim() || undefined;
+  const outro = m.segment === 'outro';
+  const outroVoice = useStaticExists(OUTRO.voiceFile);
+  const filter = [rewinding ? 'saturate(0.35) contrast(1.25) brightness(1.1) hue-rotate(-12deg)' : '', outro ? `blur(${Math.min(8, m.local * 30)}px)` : '', whipFilter(cam.shot, cam.local) ?? ''].join(' ').trim() || undefined;
   const jitter = rewinding ? (hash1(frame) - 0.5) * 24 : 0;
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
@@ -46,13 +50,14 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
         </ThreeCanvas>
       </AbsoluteFill>
       {m.segment === 'main' ? <TransitionOverlay shot={cam.shot} local={cam.local} /> : null}
-      <HUD theme={theme} t={m.t} segment={m.segment} />
+      {!outro ? <HUD theme={theme} t={m.t} segment={m.segment} /> : null}
       {m.segment === 'teaser' ? <TeaserOverlay theme={theme} local={m.local} /> : null}
       {rewinding ? <RewindOverlay progress={m.progress} frame={frame} /> : null}
       {m.segment === 'main' ? <TitleCard theme={theme} t={m.t} /> : null}
       {m.segment === 'main' ? <EndingCard theme={theme} t={m.t} /> : null}
-      <AudioTrack theme={theme} voice={voice} />
-      {theme.voice && voice ? <VoiceCredit text={theme.voice.credit} /> : null}
+      {outro ? <EndCard local={m.local} voiceCredit={outroVoice} /> : null}
+      <AudioTrack theme={theme} voice={voice} outroVoice={outroVoice} />
+      {theme.voice && voice && !outro ? <VoiceCredit text={theme.voice.credit} /> : null}
     </AbsoluteFill>
   );
 };
