@@ -85,7 +85,7 @@ export const AudioTrack: React.FC<{theme: ThemeConfig; voice: VoiceManifest | nu
   return (
     <>
       {/* ---- 先見せ ---- */}
-      {teaserBgm ? <BgmSection duck={duck} from={0} len={teaserFrames} name={teaserBgm.name} volume={teaserBgm.volume ?? 0.5} trim={Math.round((from - teaserBgm.t) * FPS)} /> : null}
+      {teaserBgm ? <BgmSection duck={duck} from={0} len={teaserFrames} name={teaserBgm.name} volume={teaserBgm.volume ?? 0.5} trim={Math.round((from - teaserBgm.t) * FPS) % (FPS * 8)} /> : null}
       {sfx
         .filter((s) => s.t >= from && s.t < from + seg.teaser)
         .map((s, i) => (

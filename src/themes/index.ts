@@ -4,8 +4,9 @@
  */
 import type {ThemeConfig} from '../engine/types';
 import {sampleTheme} from './sample/theme';
+import {gravityTheme} from './gravity/theme';
 
-export const THEMES: ThemeConfig[] = [sampleTheme];
+export const THEMES: ThemeConfig[] = [sampleTheme, gravityTheme];
 
 export const getTheme = (id: string) => {
   const t = THEMES.find((x) => x.id === id);

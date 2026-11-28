@@ -10,6 +10,7 @@ import {EarthStage} from '../world/Earth';
 import {GroundWorld, Lights, Sky, skyAt} from '../world/World';
 import {sample} from './math';
 import type {Frame, Sim} from './simulation';
+import {deformAt, fieldAt} from './field';
 
 const CameraApply: React.FC<{cam: CameraResult; fogColor: THREE.Color}> = ({cam, fogColor}) => {
   const {camera, scene} = useThree();
@@ -44,16 +45,18 @@ export const Scene3D: React.FC<{sim: Sim; frame: Frame; cam: CameraResult}> = ({
   const s = skyAt(sky);
   const ground = cam.stage === 'ground';
   const Effects = theme.Effects;
+  const field = fieldAt(theme, t, frame.hero, frame.metrics);
   return (
     <>
       <CameraApply cam={cam} fogColor={s.fog} />
       <group visible={ground}>
         <Sky sky={sky} camPos={cam.pos} />
         {DBG.includes('nolights') ? null : <Lights sky={sky} focus={[cam.look[0], 0, cam.look[2]]} camHeight={cam.pos[1]} />}
-        {DBG.includes('noworld') ? null : <GroundWorld sim={sim} t={t} night={sky / 2} />}
+        {DBG.includes('noworld') ? null : <GroundWorld sim={sim} t={t} night={sky / 2} field={field} />}
         <Person p={frame.hero} time={t} hero />
         {DBG.includes('nocrowd') ? null : frame.crowd.map((p) => (
-          <Person key={p.id} p={p} time={t} />
+          // 陥没の中にいる人は穴の底に立つ
+          <Person key={p.id} p={p} time={t} groundY={deformAt(field, p.x, p.z, 0, true).dy} />
         ))}
         {Effects ? <Effects t={t} stage="ground" metrics={frame.metrics} source={theme.source} /> : null}
       </group>

@@ -84,6 +84,17 @@ const REACTION_POSES: Record<ReactionType, {pose: (time: number, seed: number) =
     legs: true,
   },
   point: {pose: () => ({headPitch: 0.25, shFlexR: 1.65, shAbdR: 0.05, elbowR: 0.05, shFlexL: 0.1, elbowL: 0.3})},
+  heavy: {
+    pose: (tm, s) => ({lean: 0.42, headPitch: -0.45, shFlexL: 0.15, shFlexR: 0.15, shAbdL: 0.02, shAbdR: 0.02, elbowL: 0.15, elbowR: 0.15, hipL: 0.3 + noise1(tm, s) * 0.05, hipR: 0.3, kneeL: 0.55, kneeR: 0.55}),
+    legs: true,
+  },
+  crawl: {
+    pose: (tm, s) => {
+      const c = Math.sin(tm * 2.2 + s * 6) * 0.25;
+      return {lean: 1.3, headPitch: 0.35, shFlexL: 1.25 + c, shFlexR: 1.25 - c, shAbdL: 0.1, shAbdR: 0.1, elbowL: 0.15, elbowR: 0.15, hipL: 1.35 - c * 0.5, hipR: 1.35 + c * 0.5, kneeL: 2.35, kneeR: 2.35};
+    },
+    legs: true,
+  },
   surprised: {
     pose: () => ({lean: -0.28, headPitch: 0.25, shFlexL: 0.55, shFlexR: 0.55, shAbdL: 0.7, shAbdR: 0.7, elbowL: 1.1, elbowR: 1.1, hipL: -0.15, hipR: 0.25, kneeL: 0.2, kneeR: 0.45}),
     legs: true,

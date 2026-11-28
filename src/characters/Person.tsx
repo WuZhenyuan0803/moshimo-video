@@ -36,7 +36,7 @@ const Limb: React.FC<{len: number; g: THREE.BufferGeometry; m: THREE.Material}> 
   <mesh geometry={g} material={m} position={[0, -len / 2, 0]} scale={[1, len / (1 + 0.11), 1]} castShadow />
 );
 
-export const Person: React.FC<{p: PersonState; time: number; hero?: boolean}> = ({p, time, hero}) => {
+export const Person: React.FC<{p: PersonState; time: number; hero?: boolean; groundY?: number}> = ({p, time, hero, groundY = 0}) => {
   const pose = computePose(p, time);
   const py = pelvisHeight(pose);
   const m = useMemo(
@@ -66,7 +66,7 @@ export const Person: React.FC<{p: PersonState; time: number; hero?: boolean}> = 
     </group>
   );
   return (
-    <group position={[p.x, 0, p.z]} rotation={[0, p.yaw, 0]} scale={p.scale}>
+    <group position={[p.x, groundY, p.z]} rotation={[0, p.yaw, 0]} scale={p.scale}>
       <group position={[0, py, 0]}>
         <mesh geometry={geo.hips} material={m.pants} position={[0, 0.02, 0]} castShadow />
         {leg(1, pose.hipL, pose.kneeL)}

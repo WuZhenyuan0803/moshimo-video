@@ -39,7 +39,7 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
           width={WIDTH}
           height={HEIGHT}
           shadows
-          gl={{antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
+          gl={{antialias: true, preserveDrawingBuffer: true, stencil: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
           camera={{fov: 45, near: 0.1, far: 20000, position: [0, 10, 30]}}
         >
           <Scene3D sim={sim} frame={f} cam={cam} />
@@ -52,7 +52,7 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
       {m.segment === 'main' ? <TitleCard theme={theme} t={m.t} /> : null}
       {m.segment === 'main' ? <EndingCard theme={theme} t={m.t} /> : null}
       <AudioTrack theme={theme} voice={voice} />
-      {theme.voice ? <VoiceCredit text={theme.voice.credit} /> : null}
+      {theme.voice && voice ? <VoiceCredit text={theme.voice.credit} /> : null}
     </AbsoluteFill>
   );
 };

@@ -5,12 +5,14 @@
  * 積分が必要な量（歩いた距離・逃げた距離・車の位置）は buildSim で一度だけテーブル化する。
  */
 import {buildLayout, EXTENT, ROAD, WALK, type Layout} from '../world/layout';
+import {buildDeformInfo, type DeformInfo} from '../world/deform';
 import {clamp, lerpAngle, mulberry32, noise1, sample, smoothstep, windowed} from './math';
 import {PERSON_RADIUS, pushOutOfBoxes, separate} from './collision';
+import {fieldAt, localStrength} from './field';
 import type {ReactionType, ThemeConfig, Vec3, Who} from './types';
 
 export const DT = 1 / 30;
-export const ALL_REACTIONS: ReactionType[] = ['coverEars', 'flinch', 'crouch', 'lookUp', 'panic', 'cheer', 'phone', 'shield', 'point', 'surprised'];
+export const ALL_REACTIONS: ReactionType[] = ['coverEars', 'flinch', 'crouch', 'lookUp', 'panic', 'cheer', 'phone', 'shield', 'point', 'surprised', 'heavy', 'crawl'];
 /** 歩くのを止めないリアクション */
 const NON_STOPPING: ReactionType[] = ['lookUp', 'panic'];
 /** 発生源の方を向くリアクション */
@@ -70,6 +72,7 @@ interface Table {
 export interface Sim {
   theme: ThemeConfig;
   layout: Layout;
+  deform: DeformInfo;
   agents: Agent[];
   intervals: Interval[];
   tables: {crowd: Table; crowdAlt: Table};
@@ -263,7 +266,7 @@ export const buildSim = (theme: ThemeConfig): Sim => {
     hyaw[k] = yaw;
   }
 
-  return {theme, layout, agents, intervals, tables, hero: {x: hx, z: hz, dist: hd, yaw: hyaw, speed: hs}, traffic, n};
+  return {theme, layout, deform: buildDeformInfo(layout), agents, intervals, tables, hero: {x: hx, z: hz, dist: hd, yaw: hyaw, speed: hs}, traffic, n};
 };
 
 const at = (arr: Float32Array, t: number) => {
@@ -376,6 +379,21 @@ export const frameAt = (sim: Sim, t: number): Frame => {
       bag: a.bag,
     });
   }
+  // 範囲内だけ強くなる場：中にいる人だけ反応（主人公は影響を受けない）
+  const fs = fieldAt(theme, t, hero, metrics);
+  if (fs && theme.field?.rules) {
+    for (const c of crowd) {
+      const g = localStrength(fs, c.x, c.z);
+      if (g <= 1.01) continue;
+      for (const r of theme.field.rules) {
+        const w = smoothstep(r.above, r.above * 1.25 + 0.2, g);
+        c.w[r.type] = Math.max(c.w[r.type], w);
+      }
+      // 這う・重い人は走れない
+      c.run *= 1 - Math.max(c.w.crawl, c.w.heavy);
+    }
+  }
+
   // 貫通防止（人 vs 人、人 vs 建物）。主人公は優先して動かさない。
   const pts = [{x: hero.x, z: hero.z, fixed: true}, ...crowd.map((c) => ({x: c.x, z: c.z}))];
   separate(pts, PERSON_RADIUS, layout.obstacles, 3);

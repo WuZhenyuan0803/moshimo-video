@@ -122,6 +122,8 @@ export interface Shot {
   /** 揺れの倍率 */
   shakeMul?: number;
   transition?: Transition;
+  /** custom ショットで地球ステージを映す時は 'earth' */
+  stage?: 'ground' | 'earth';
   /** true にすると「隠れていたら角度を自動でずらす」補正を切る */
   lockAngle?: boolean;
   custom?: (ctx: {t: number; local: number; dur: number; hero: Vec3; source: Vec3}) => CameraPose;
@@ -155,7 +157,9 @@ export type ReactionType =
   | 'phone' // スマホで撮影
   | 'shield' // 腕で顔を守る
   | 'point' // 指さす
-  | 'surprised'; // のけぞる
+  | 'surprised' // のけぞる
+  | 'heavy' // 体が重そうに背中を丸める
+  | 'crawl'; // 四つんばいで這う
 
 export type Who = 'all' | 'hero' | 'crowd';
 
@@ -218,12 +222,32 @@ export interface WorldDef {
   reserve?: {x: number; z: number; w: number; d: number}[];
 }
 
+/**
+ * 範囲内だけ強くなる「場」（重力・熱など）。強さと半径は metrics の id で指定する。
+ */
+export interface FieldDef {
+  /** 強さの metric id（1 = 普段どおり） */
+  strength: string;
+  /** 半径(m)の metric id */
+  radius: string;
+  /** 中心。省略時は主人公（主人公自身は影響を受けない） */
+  center?: 'hero' | Vec3;
+  /** 範囲内の人の反応：強さが above を超えたら type */
+  rules?: {above: number; type: ReactionType}[];
+  /** 範囲内の建物・小物・車を押しつぶす */
+  crush?: boolean;
+  /** 中心の円形の陥没（半径m・深さm） */
+  crater?: {radius: Track; depth: Track};
+}
+
 export interface EarthDef {
   lat: number;
   lon: number;
   /** 影響範囲の角度半径（度）の推移 */
   spread: Track;
   color?: string;
+  /** 地球が影響の中心へ向かって縮む割合（0..1） */
+  collapse?: Track;
 }
 
 export interface EffectsProps {
@@ -273,6 +297,8 @@ export interface ThemeConfig {
   voice?: VoiceDef;
   /** 字幕に出さない追加のナレーション */
   narration?: NarrationLine[];
+  /** 範囲内だけ強くなる場（重力など） */
+  field?: FieldDef;
   /** テーマ固有の3Dオブジェクト（発生源の装置、エフェクトなど） */
   Effects?: React.FC<EffectsProps>;
 }

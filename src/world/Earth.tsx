@@ -55,6 +55,10 @@ export const EarthStage: React.FC<{t: number; def?: EarthDef}> = ({t, def}) => {
     g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     return g;
   }, []);
+  // 地球が影響の中心へ向かって縮む（中心点は固定して縮小）
+  const col = def ? sample(def.collapse, t, 0) : 0;
+  const k = 1 - Math.min(0.999, col);
+  const F = def ? latLonToVec(def.lat, def.lon, EARTH_R) : ([0, 0, 0] as const);
   return (
     <group>
       <points geometry={stars}>
@@ -63,6 +67,7 @@ export const EarthStage: React.FC<{t: number; def?: EarthDef}> = ({t, def}) => {
       <ambientLight intensity={0.25} />
       {/* 太陽は常に注目地点の昼側から（夜側で真っ暗にならないように） */}
       <directionalLight position={latLonToVec((def?.lat ?? 35) + 15, (def?.lon ?? 139) - 35, 500)} intensity={2.8} color="#fff8ee" />
+      <group position={[F[0] * (1 - k), F[1] * (1 - k), F[2] * (1 - k)]} scale={k}>
       <mesh>
         <sphereGeometry args={[EARTH_R, 128, 64]} />
         <meshStandardMaterial map={earthMap} roughness={0.85} metalness={0} />
@@ -75,6 +80,19 @@ export const EarthStage: React.FC<{t: number; def?: EarthDef}> = ({t, def}) => {
         <sphereGeometry args={[EARTH_R * 1.12, 64, 32]} />
       </mesh>
       {def ? <Hotspot lat={def.lat} lon={def.lon} radiusDeg={sample(def.spread, t)} color={def.color ?? '#ffb020'} t={t} /> : null}
+      </group>
+      {col > 0.02 ? (
+        <group position={F as unknown as [number, number, number]}>
+          <mesh>
+            <sphereGeometry args={[EARTH_R * 0.012 * (0.4 + col), 24, 16]} />
+            <meshBasicMaterial color="#fff6dd" toneMapped={false} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[EARTH_R * 0.04 * (0.4 + col), 24, 16]} />
+            <meshBasicMaterial color="#9fc8ff" transparent opacity={0.25 * col} depthWrite={false} toneMapped={false} />
+          </mesh>
+        </group>
+      ) : null}
     </group>
   );
 };

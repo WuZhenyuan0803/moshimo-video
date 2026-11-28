@@ -19,7 +19,7 @@ export interface CameraResult extends CameraPose {
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
-export const isEarthShot = (s: Shot) => s.type === 'earth-approach' || s.type === 'earth-orbit';
+export const isEarthShot = (s: Shot) => s.type === 'earth-approach' || s.type === 'earth-orbit' || s.stage === 'earth';
 
 const targetOf = (sim: Sim, s: Shot, t: number): Vec3 => {
   const tg = s.target ?? 'source';
@@ -74,7 +74,8 @@ const shotPose = (sim: Sim, s: Shot, t: number, local: number, dur: number): Cam
       return {pos: [hero[0] + Math.sin(a) * d, 1.7 + (s.height ?? 0), hero[2] + Math.cos(a) * d], look: [src[0], src[1] * 0.6 + 1, src[2]], fov: s.fov ?? 45};
     }
     case 'low-angle':
-      return {pos: around((s.dist ?? 8) * dolly, s.height ?? 0.4 - tg[1]), look: [tg[0], tg[1] + 2, tg[2]], fov: s.fov ?? 60};
+      // 人を見上げる時は顔あたり、建物や装置を見上げる時は上の方を見る
+      return {pos: around((s.dist ?? 8) * dolly, s.height ?? 0.4 - tg[1]), look: [tg[0], tg[1] + (s.target === 'hero' ? 0.1 : 2), tg[2]], fov: s.fov ?? 60};
     case 'top-down': {
       const h = (s.height ?? 40) * dolly;
       return {pos: [tg[0] + 0.01, h, tg[2] + 0.01], look: [tg[0], 0, tg[2]], fov: s.fov ?? 50, roll: ang};

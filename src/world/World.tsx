@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {clamp, lerp, mulberry32} from '../engine/math';
 import {carPos, type Sim} from '../engine/simulation';
-import {PrimRenderer} from './PrimRenderer';
+import {deformAt, type FieldState} from '../engine/field';
+import {hash1} from '../engine/math';
+import {PrimRenderer, RENDER_ORDER} from './PrimRenderer';
 import {cityGroundTexture, facadeTexture} from './textures';
 import {EXTENT} from './layout';
 
@@ -83,7 +85,7 @@ export const Lights: React.FC<{sky: number; focus: [number, number, number]; cam
 };
 
 /** 遠景の都市（空撮で地平線まで街が続く） */
-const FarCity: React.FC = () => {
+const FarCity: React.FC<{field: FieldState | null}> = ({field}) => {
   const ref = useRef<THREE.InstancedMesh>(null);
   const items = useMemo(() => {
     const r = mulberry32(21);
@@ -114,28 +116,37 @@ const FarCity: React.FC = () => {
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
-    const mtx = new THREE.Matrix4();
     const c = new THREE.Color();
     const r = mulberry32(4);
-    items.forEach((b, i) => {
-      mtx.makeScale(b.w, b.h, b.d);
-      mtx.setPosition(b.x, b.h / 2, b.z);
-      m.setMatrixAt(i, mtx);
-      m.setColorAt(i, c.setHSL(0.08 + r() * 0.5, 0.05 + r() * 0.08, 0.6 + r() * 0.3));
-    });
-    m.instanceMatrix.needsUpdate = true;
+    items.forEach((_, i) => m.setColorAt(i, c.setHSL(0.08 + r() * 0.5, 0.05 + r() * 0.08, 0.6 + r() * 0.3)));
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [items]);
+  // 場が街全体に広がった時は遠景のビルも潰れる
+  const fk = field && field.crush && field.r > EXTENT ? `${field.r.toFixed(0)},${field.g.toFixed(1)}` : 'none';
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const mtx = new THREE.Matrix4();
+    items.forEach((b, i) => {
+      const th = 40 + hash1(i * 1.37) * 160;
+      const s = fk === 'none' ? 1 : deformAt(field, b.x, b.z, th, false).s;
+      mtx.makeScale(b.w, b.h * s, b.d);
+      mtx.setPosition(b.x, (b.h * s) / 2, b.z);
+      m.setMatrixAt(i, mtx);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, fk]);
   const ground = useMemo(() => cityGroundTexture(), []);
   return (
     <>
       <instancedMesh ref={ref} args={[box, mat, items.length]} frustumCulled={false} receiveShadow />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow renderOrder={RENDER_ORDER.ground}>
         <planeGeometry args={[5000, 5000]} />
         <meshLambertMaterial map={ground} />
       </mesh>
       {/* 海（遠景の端） */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.3, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.3, 0]} renderOrder={RENDER_ORDER.ground}>
         <ringGeometry args={[2300, 12000, 64]} />
         <meshLambertMaterial color="#29506e" />
       </mesh>
@@ -144,7 +155,7 @@ const FarCity: React.FC = () => {
 };
 
 /** 走行車（動的インスタンス） */
-const Cars: React.FC<{sim: Sim; t: number; night: number}> = ({sim, t, night}) => {
+const Cars: React.FC<{sim: Sim; t: number; night: number; field: FieldState | null}> = ({sim, t, night, field}) => {
   const cars = sim.layout.cars;
   const body = useRef<THREE.InstancedMesh>(null);
   const cabin = useRef<THREE.InstancedMesh>(null);
@@ -164,18 +175,21 @@ const Cars: React.FC<{sim: Sim; t: number; night: number}> = ({sim, t, night}) =
       const L = car.kind === 'bus' ? 10 : car.kind === 'van' ? 4.8 : 4.4;
       const H = car.kind === 'bus' ? 2.6 : car.kind === 'van' ? 1.6 : 0.8;
       q.setFromAxisAngle(up, p.yaw);
-      const local = (x: number, y: number, z: number) => v.set(x, y, z).applyQuaternion(q).add(new THREE.Vector3(p.x, 0, p.z));
-      m.compose(local(0, 0.35 + H / 2, 0), q, sc.set(1.8, H, L));
+      // 場の中では車も押しつぶされる（耐えられる強さ 8〜18）
+      const df = deformAt(field, p.x, p.z, 8 + hash1(i * 3.1) * 10, true);
+      const k = df.s;
+      const local = (x: number, y: number, z: number) => v.set(x, y * k, z).applyQuaternion(q).add(new THREE.Vector3(p.x, df.dy, p.z));
+      m.compose(local(0, 0.35 + H / 2, 0), q, sc.set(1.8, H * k, L));
       body.current!.setMatrixAt(i, m);
       body.current!.setColorAt(i, c.set(car.color));
       const cabH = car.kind === 'bus' ? 0.6 : 0.65;
       const cabL = car.kind === 'bus' ? L * 0.96 : car.kind === 'van' ? L * 0.7 : L * 0.5;
-      m.compose(local(0, 0.35 + H + cabH / 2 - (car.kind === 'bus' ? 0.9 : 0), car.kind === 'sedan' || car.kind === 'taxi' ? -0.2 : 0.1), q, sc.set(1.62, cabH, cabL));
+      m.compose(local(0, 0.35 + H + cabH / 2 - (car.kind === 'bus' ? 0.9 : 0), car.kind === 'sedan' || car.kind === 'taxi' ? -0.2 : 0.1), q, sc.set(1.62, cabH * k, cabL));
       cabin.current!.setMatrixAt(i, m);
       let w = 0;
       for (const fx of [-0.85, 0.85]) {
         for (const fz of [-L * 0.33, L * 0.33]) {
-          m.compose(local(fx, 0.33, fz), q, sc.set(1, 1, 1));
+          m.compose(local(fx, 0.33, fz), q, sc.set(1, Math.max(0.4, k), 1));
           wheel.current!.setMatrixAt(i * 4 + w++, m);
         }
       }
@@ -203,10 +217,69 @@ const Cars: React.FC<{sim: Sim; t: number; night: number}> = ({sim, t, night}) =
   );
 };
 
-export const GroundWorld: React.FC<{sim: Sim; t: number; night: number}> = ({sim, t, night}) => (
+/**
+ * 円形の陥没。地面の板を描いたあと、穴の開口部だけをステンシルで型抜きし、
+ * その中に穴の壁と底を描く（巨大な道路の板を切り抜かずに、穴が開いて見える）。
+ */
+const Crater: React.FC<{field: FieldState}> = ({field}) => {
+  const mats = useMemo(() => {
+    const mask = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, depthTest: true});
+    Object.assign(mask, {stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp});
+    const mk = (color: string, side: THREE.Side) => {
+      const m = new THREE.MeshLambertMaterial({color, side, depthTest: false, depthWrite: true});
+      Object.assign(m, {stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp});
+      return m;
+    };
+    return {mask, wall: mk('#8a6f55', THREE.BackSide), floor: mk('#6e5a46', THREE.FrontSide)};
+  }, []);
+  const rubble = useMemo(() => {
+    const r = mulberry32(99);
+    return Array.from({length: 70}, () => {
+      const a = r() * Math.PI * 2;
+      const d = 0.12 + Math.sqrt(r()) * 0.8;
+      return {x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.6 + r() * 2.2, rx: r() * 0.6, ry: r() * 3, c: ['#9b958a', '#7d776d', '#b1a99b', '#5e5850'][Math.floor(r() * 4)]};
+    });
+  }, []);
+  const R = field.craterR;
+  const D = field.craterD;
+  if (R < 0.5 || D < 0.02) return null;
+  return (
+    <group position={[field.cx, 0, field.cz]}>
+      <mesh material={mats.mask} position={[0, 0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={RENDER_ORDER.mask}>
+        <circleGeometry args={[R, 96]} />
+      </mesh>
+      <mesh material={mats.wall} position={[0, -D / 2 + 0.16, 0]} renderOrder={RENDER_ORDER.pit}>
+        <cylinderGeometry args={[R, R, D + 0.32, 96, 1, true]} />
+      </mesh>
+      <mesh material={mats.floor} position={[0, -D, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={RENDER_ORDER.pit} receiveShadow>
+        <circleGeometry args={[R, 96]} />
+      </mesh>
+      {/* 底のがれき */}
+      {rubble.map((b, i) => (
+        <mesh key={i} position={[b.x * R, -D + b.s * 0.4, b.z * R]} rotation={[b.rx, b.ry, 0]} castShadow receiveShadow>
+          <boxGeometry args={[b.s, b.s * 0.6, b.s * 1.3]} />
+          <meshLambertMaterial color={b.c} />
+        </mesh>
+      ))}
+      {/* 中心（主人公の足元）だけ元の高さで残る柱 */}
+      <mesh position={[0, -D / 2 + 0.06, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.9, 1.1, D + 0.12, 24]} />
+        <meshLambertMaterial color="#8f8a80" />
+      </mesh>
+      {/* 縁のひび割れ */}
+      <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[R, R + 0.6, 96]} />
+        <meshLambertMaterial color="#4a3c30" transparent opacity={0.8} />
+      </mesh>
+    </group>
+  );
+};
+
+export const GroundWorld: React.FC<{sim: Sim; t: number; night: number; field: FieldState | null}> = ({sim, t, night, field}) => (
   <>
-    <PrimRenderer prims={sim.layout.prims} night={night} />
-    <Cars sim={sim} t={t} night={night} />
-    <FarCity />
+    <PrimRenderer prims={sim.layout.prims} night={night} deform={sim.deform} field={field} />
+    <Cars sim={sim} t={t} night={night} field={field} />
+    <FarCity field={field} />
+    {field ? <Crater field={field} /> : null}
   </>
 );

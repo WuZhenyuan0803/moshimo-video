@@ -13,6 +13,19 @@ import {COLORS, MINCHO, outline, text} from './style';
 
 const SAFE_X = 64;
 
+/** 1行が画面幅に収まる文字サイズ（強調部分は1.18倍として計算） */
+export const fitSize = (str: string, max: number, width = 940) => {
+  const lines = str.split('\n').map((l) => {
+    let n = 0;
+    l.replace(/\{\{(.+?)\}\}|\[\[(.+?)\]\]|([^{}\[\]])/g, (_m, a, b, c) => {
+      n += a ? a.length * 1.18 : b ? b.length * 1.18 : c ? (/[ -~]/.test(c) ? 0.6 : 1) : 0;
+      return '';
+    });
+    return n;
+  });
+  return Math.min(max, Math.floor(width / Math.max(1, ...lines) / 1.04));
+};
+
 const Clock: React.FC<{theme: ThemeConfig; t: number; rewinding: boolean}> = ({theme, t, rewinding}) => {
   const sim = sample(theme.clock.track, t);
   return (
@@ -93,11 +106,11 @@ const CaptionView: React.FC<{theme: ThemeConfig; t: number}> = ({theme, t}) => {
   const o = inK * outK;
   return (
     <div style={{position: 'absolute', left: SAFE_X, right: SAFE_X, top: 1150, textAlign: 'center', opacity: o, transform: `translateY(${(1 - inK) * 30}px) scale(${0.96 + 0.04 * inK})`}}>
-      <div style={{...text(64, 800), lineHeight: 1.45}}>
+      <div style={{...text(fitSize(c.text, 64), 800), lineHeight: 1.45}}>
         <RichText text={c.text} />
       </div>
       {c.sub ? (
-        <div style={{...text(38, 600), marginTop: 14, opacity: 0.92}}>
+        <div style={{...text(fitSize(c.sub, 38), 600), marginTop: 14, opacity: 0.92}}>
           <RichText text={c.sub} emphasisScale={1.1} />
         </div>
       ) : null}
@@ -122,7 +135,7 @@ export const HUD: React.FC<{theme: ThemeConfig; t: number; segment: Segment}> = 
       <TopShade />
       <BottomShade />
       <div style={{position: 'absolute', left: SAFE_X, right: SAFE_X, top: 120, opacity: hudIn * hudOut}}>
-        <div style={{...text(40, 700), opacity: 0.95, marginBottom: 8}}>{theme.title.replace(/\n/g, '')}</div>
+        <div style={{...text(Math.min(40, Math.floor(940 / Math.max(1, theme.title.replace(/\n/g, '').length))), 700), opacity: 0.95, marginBottom: 8, whiteSpace: 'nowrap'}}>{theme.title.replace(/\n/g, '')}</div>
         <Clock theme={theme} t={t} rewinding={segment === 'rewind'} />
         <Metrics theme={theme} t={t} />
         <ScaleMeter theme={theme} t={t} />
@@ -143,7 +156,7 @@ export const TeaserOverlay: React.FC<{theme: ThemeConfig; local: number}> = ({th
         <span style={{...text(40, 800), color: COLORS.orange, opacity: blink, border: `3px solid ${COLORS.orange}`, padding: '6px 22px', borderRadius: 8}}>● 結果</span>
       </div>
       <div style={{position: 'absolute', left: SAFE_X, right: SAFE_X, top: 1380, textAlign: 'center', opacity: k, transform: `scale(${0.9 + 0.1 * k})`}}>
-        <div style={{...text(76, 900), lineHeight: 1.4}}>
+        <div style={{...text(fitSize(theme.teaser.caption, 76), 900), lineHeight: 1.4}}>
           <RichText text={theme.teaser.caption} />
         </div>
       </div>
@@ -178,7 +191,7 @@ export const TitleCard: React.FC<{theme: ThemeConfig; t: number}> = ({theme, t})
     <AbsoluteFill style={{pointerEvents: 'none', background: `rgba(0,0,0,${0.55 * o})`, opacity: o}}>
       <div style={{position: 'absolute', top: 700, left: SAFE_X, right: SAFE_X, textAlign: 'center', transform: `translateY(${(1 - k) * 40}px)`, opacity: k}}>
         <div style={{...text(44, 700), opacity: 0.9}}>シミュレーション</div>
-        <div style={{...text(72, 900), marginTop: 24, lineHeight: 1.4}}>
+        <div style={{...text(Math.min(72, Math.floor(900 / Math.max(...theme.title.replace(/\{\{|\}\}|\[\[|\]\]/g, '').split('\n').map((l) => l.length)))), 900), marginTop: 24, lineHeight: 1.4}}>
           <RichText text={theme.title} />
         </div>
         {theme.tagline ? <div style={{...text(42, 600), marginTop: 30}}><RichText text={theme.tagline} /></div> : null}
@@ -197,10 +210,10 @@ export const EndingCard: React.FC<{theme: ThemeConfig; t: number}> = ({theme, t}
   return (
     <AbsoluteFill style={{pointerEvents: 'none', background: `rgba(0,0,0,${0.45 * k})`}}>
       <div style={{position: 'absolute', top: 760, left: SAFE_X, right: SAFE_X, textAlign: 'center'}}>
-        <div style={{...text(84, 900), lineHeight: 1.45, opacity: k, transform: `scale(${1.15 - 0.15 * k})`}}>
+        <div style={{...text(fitSize(e.text, 84), 900), lineHeight: 1.45, opacity: k, transform: `scale(${1.15 - 0.15 * k})`}}>
           <RichText text={e.text} />
         </div>
-        {e.sub ? <div style={{...text(46, 700), marginTop: 40, opacity: k2}}><RichText text={e.sub} /></div> : null}
+        {e.sub ? <div style={{...text(fitSize(e.sub, 46), 700), marginTop: 40, opacity: k2}}><RichText text={e.sub} /></div> : null}
       </div>
     </AbsoluteFill>
   );
