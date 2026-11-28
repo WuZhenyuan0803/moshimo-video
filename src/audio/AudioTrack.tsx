@@ -3,10 +3,44 @@
  * 字幕が出るたびの小さな効果音、巻き戻し音、タイトル音、オチの音もここで自動付与。
  * 音素材は public/audio/ （scripts/gen-audio.mjs で生成。好きな素材に差し替え可）
  */
-import React from 'react';
-import {Audio, Sequence, interpolate, staticFile} from 'remotion';
+import React, {useEffect, useState} from 'react';
+import {Audio, Sequence, continueRender, delayRender, interpolate, staticFile} from 'remotion';
+import type {VoiceManifest} from '../engine/narration';
 import {FPS, mainFrameOf, segmentLengths} from '../engine/timemap';
 import type {ThemeConfig} from '../engine/types';
+
+/**
+ * ナレーション音声の一覧（scripts/voice.ts が public/voice/<id>/manifest.json に書き出す）。
+ * まだ生成していなければ null（ナレーションなしで動く）。
+ */
+export const useVoiceManifest = (theme: ThemeConfig): VoiceManifest | null => {
+  const [m, setM] = useState<VoiceManifest | null>(null);
+  const [handle] = useState(() => (theme.voice ? delayRender('voice manifest') : null));
+  useEffect(() => {
+    if (handle === null) return;
+    fetch(staticFile(`voice/${theme.id}/manifest.json`))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setM(j && j.speaker === theme.voice?.speaker ? j : null))
+      .catch(() => setM(null))
+      .finally(() => continueRender(handle));
+  }, [handle, theme.id, theme.voice?.speaker]);
+  return m;
+};
+
+/** ナレーション中は BGM を下げる（ダッキング） */
+const duckAt = (manifest: VoiceManifest | null, frame: number, duck: number) => {
+  if (!manifest) return 1;
+  const sec = frame / FPS;
+  let k = 1;
+  for (const l of manifest.lines) {
+    const a = l.at - 0.15;
+    const b = l.at + l.duration + 0.25;
+    if (sec < a - 0.25 || sec > b + 0.35) continue;
+    const w = sec < a ? (sec - (a - 0.25)) / 0.25 : sec > b ? 1 - (sec - b) / 0.35 : 1;
+    k = Math.min(k, 1 - (1 - duck) * Math.max(0, Math.min(1, w)));
+  }
+  return k;
+};
 
 const sfxSrc = (name: string) => staticFile(`audio/sfx_${name}.wav`);
 const bgmSrc = (name: string) => staticFile(`audio/bgm_${name}.wav`);
@@ -17,7 +51,7 @@ const Sfx: React.FC<{at: number; name: string; volume?: number}> = ({at, name, v
   </Sequence>
 );
 
-const BgmSection: React.FC<{from: number; len: number; name: string; volume: number; trim?: number}> = ({from, len, name, volume, trim = 0}) => {
+const BgmSection: React.FC<{from: number; len: number; name: string; volume: number; trim?: number; duck?: (f: number) => number}> = ({from, len, name, volume, trim = 0, duck = () => 1}) => {
   if (len <= 0) return null;
   const fade = Math.min(15, Math.floor(len / 3));
   return (
@@ -26,14 +60,16 @@ const BgmSection: React.FC<{from: number; len: number; name: string; volume: num
         src={bgmSrc(name)}
         loop
         trimBefore={trim}
-        volume={(f) => interpolate(f, [0, fade, len - fade, len], [0, volume, volume, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}
+        volume={(f) => interpolate(f, [0, fade, len - fade, len], [0, volume, volume, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) * duck(from + f)}
       />
     </Sequence>
   );
 };
 
-export const AudioTrack: React.FC<{theme: ThemeConfig}> = ({theme}) => {
+export const AudioTrack: React.FC<{theme: ThemeConfig; voice: VoiceManifest | null}> = ({theme, voice}) => {
   const seg = segmentLengths(theme);
+  const duckK = theme.voice?.duck ?? 0.4;
+  const duck = (f: number) => duckAt(voice, f, duckK);
   const teaserFrames = Math.round(seg.teaser * FPS);
   const rewindFrames = Math.round(seg.rewind * FPS);
   const mainStart = teaserFrames + rewindFrames;
@@ -49,7 +85,7 @@ export const AudioTrack: React.FC<{theme: ThemeConfig}> = ({theme}) => {
   return (
     <>
       {/* ---- 先見せ ---- */}
-      {teaserBgm ? <BgmSection from={0} len={teaserFrames} name={teaserBgm.name} volume={teaserBgm.volume ?? 0.5} trim={Math.round((from - teaserBgm.t) * FPS)} /> : null}
+      {teaserBgm ? <BgmSection duck={duck} from={0} len={teaserFrames} name={teaserBgm.name} volume={teaserBgm.volume ?? 0.5} trim={Math.round((from - teaserBgm.t) * FPS)} /> : null}
       {sfx
         .filter((s) => s.t >= from && s.t < from + seg.teaser)
         .map((s, i) => (
@@ -62,7 +98,7 @@ export const AudioTrack: React.FC<{theme: ThemeConfig}> = ({theme}) => {
       {bgm.map((b, i) => {
         const start = mainFrameOf(theme, b.t);
         const end = i + 1 < bgm.length ? mainFrameOf(theme, bgm[i + 1].t) + 10 : mainFrameOf(theme, theme.duration);
-        return <BgmSection key={`b${i}`} from={start} len={end - start} name={b.name} volume={b.volume ?? 0.5} />;
+        return <BgmSection duck={duck} key={`b${i}`} from={start} len={end - start} name={b.name} volume={b.volume ?? 0.5} />;
       })}
       {sfx.map((s, i) => (
         <Sfx key={`s${i}`} at={mainFrameOf(theme, s.t)} name={s.name} volume={s.volume} />
@@ -70,6 +106,12 @@ export const AudioTrack: React.FC<{theme: ThemeConfig}> = ({theme}) => {
       {theme.captions.map((c, i) => (c.t > 2.8 ? <Sfx key={`c${i}`} at={mainFrameOf(theme, c.t)} name="pop" volume={0.25} /> : null))}
       {(theme.scale ?? []).map((s, i) => (i > 0 ? <Sfx key={`sc${i}`} at={mainFrameOf(theme, s.t)} name="levelup" volume={0.6} /> : null))}
       <Sfx at={mainFrameOf(theme, theme.ending.t)} name="ending" volume={0.9} />
+      {/* ---- ナレーション ---- */}
+      {(voice?.lines ?? []).map((l) => (
+        <Sequence key={l.id} from={Math.round(l.at * FPS)} durationInFrames={Math.ceil((l.duration + 0.5) * FPS)} layout="none">
+          <Audio src={staticFile(`voice/${theme.id}/${l.file}`)} />
+        </Sequence>
+      ))}
     </>
   );
 };

@@ -82,12 +82,13 @@ const shotPose = (sim: Sim, s: Shot, t: number, local: number, dur: number): Cam
     case 'orbit':
       return {pos: around((s.dist ?? 14) * dolly, s.height ?? 5), look: tg, fov: s.fov ?? 45};
     case 'crowd': {
-      // 道路側から斜めに歩道をなめつつ横移動（人がたくさん重なって見える）
-      const d = s.dist ?? 6;
+      // 道路側のやや高い位置から、歩道の人々を斜めに見下ろしつつ横移動
+      // （低いと停車中の車や手前の人に遮られるので、頭上を越える高さにする）
+      const d = s.dist ?? 8;
       const a = deg(s.angle ?? 35);
       const u = lerp(-3, 3, ease('inOut', k));
       const side = tg[2] < 0 ? 1 : -1; // 道路側
-      return {pos: [tg[0] + u + Math.sin(a) * d, 1.7 + (s.height ?? 0), tg[2] + side * Math.cos(a) * d], look: [tg[0] + u, 1.2, tg[2]], fov: s.fov ?? 42};
+      return {pos: [tg[0] + u + Math.sin(a) * d, 4.2 + (s.height ?? 0), tg[2] + side * Math.cos(a) * d], look: [tg[0] + u, 1.0, tg[2]], fov: s.fov ?? 40};
     }
     case 'drone-rise': {
       const h = lerp(s.from ?? 3, s.to ?? 400, ease('in', k));
@@ -116,16 +117,16 @@ const shotPose = (sim: Sim, s: Shot, t: number, local: number, dur: number): Cam
 };
 
 /** カメラが避けるべき物体（建物・小物・車・人） */
-const solidsAt = (sim: Sim, t: number, frame?: Frame): Solid[] => {
+const solidsAt = (sim: Sim, t: number, frame?: Frame, people = true): Solid[] => {
   const out: Solid[] = sim.layout.buildings.map((b) => ({x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h + 1}));
-  for (const o of sim.layout.obstacles) if (o.x1 - o.x0 < 3 && o.z1 - o.z0 < 3) out.push({...o, h: 6.5});
+  for (const o of sim.layout.obstacles) if (o.x1 - o.x0 < 3 && o.z1 - o.z0 < 3) out.push({x0: o.x0 - 0.2, x1: o.x1 + 0.2, z0: o.z0 - 0.2, z1: o.z1 + 0.2, h: 6.5});
   sim.layout.cars.forEach((c, i) => {
     const p = carPos(sim, i, t);
     const L = c.kind === 'bus' ? 5.2 : 2.4;
     const along = c.axis === 'x' ? [L, 1] : [1, L];
     out.push({x0: p.x - along[0], x1: p.x + along[0], z0: p.z - along[1], z1: p.z + along[1], h: c.kind === 'bus' ? 3.2 : 1.9});
   });
-  if (frame) for (const p of [frame.hero, ...frame.crowd]) out.push({x0: p.x - 0.35, x1: p.x + 0.35, z0: p.z - 0.35, z1: p.z + 0.35, h: 1.95});
+  if (frame && people) for (const p of [frame.hero, ...frame.crowd]) out.push({x0: p.x - 0.35, x1: p.x + 0.35, z0: p.z - 0.35, z1: p.z + 0.35, h: 1.95});
   return out;
 };
 
@@ -149,8 +150,8 @@ const rotateAround = (p: Vec3, c: Vec3, a: number): Vec3 => {
   return [c[0] + dx * cs + dz * sn, p[1], c[2] - dx * sn + dz * cs];
 };
 
-const freeRatio = (anchor: Vec3, pos: Vec3, solids: Solid[]) => {
-  const r = springArm(anchor, pos, solids, 0);
+const freeRatio = (anchor: Vec3, pos: Vec3, solids: Solid[], skip = 0.5) => {
+  const r = springArm(anchor, pos, solids, 0, skip);
   const L = Math.hypot(pos[0] - anchor[0], pos[1] - anchor[1], pos[2] - anchor[2]) || 1;
   return Math.hypot(r[0] - anchor[0], r[1] - anchor[1], r[2] - anchor[2]) / L;
 };
@@ -172,10 +173,10 @@ const autoOffset = (sim: Sim, index: number): number => {
     const next = sim.theme.shots[index + 1]?.t ?? sim.theme.duration;
     const pose = shotPose(sim, s, t, 0.05, next - s.t);
     const anchor = anchorOf(sim, s, t, pose);
-    const solids = solidsAt(sim, t, frameAt(sim, t));
+    const solids = solidsAt(sim, t, frameAt(sim, t), s.type !== 'crowd');
     let bestR = -1;
     for (const o of OFFSETS) {
-      const r = freeRatio(anchor, rotateAround(pose.pos, anchor, deg(o)), solids);
+      const r = freeRatio(anchor, rotateAround(pose.pos, anchor, deg(o)), solids, s.type === 'crowd' ? 2.5 : 0.5);
       if (r > bestR + 0.02) {
         bestR = r;
         best = o;
@@ -210,7 +211,7 @@ export const cameraAt = (sim: Sim, t: number, shake: number, frame?: Frame): Cam
   let pos: Vec3 = [pose.pos[0] + off[0], pose.pos[1] + off[1], pose.pos[2] + off[2]];
   const look: Vec3 = [pose.look[0] + off[0] * 0.5, pose.look[1] + off[1] * 0.5, pose.look[2] + off[2] * 0.5];
   if (!earth) {
-    if (pos[1] < 150) pos = springArm(anchorOf(sim, s, t, pose), pos, solidsAt(sim, t, frame));
+    if (pos[1] < 150) pos = springArm(anchorOf(sim, s, t, pose), pos, solidsAt(sim, t, frame, s.type !== 'crowd'), 1.2, s.type === 'crowd' ? 2.5 : 0.5);
     pos = keepCameraOut(pos, sim.layout.buildings, sim.layout.obstacles);
   }
   const roll = (pose.roll ?? 0) + fbm1(t * fq, 4) * 0.02 * (shake * 2);

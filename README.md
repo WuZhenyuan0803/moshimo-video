@@ -9,6 +9,7 @@ Three.js（3D）＋ Remotion（動画書き出し）で、**縦型 1080×1920・
 npm install
 npm run audio                 # 効果音・BGMを生成（public/audio/ に WAV。初回のみ）
 npm run studio                # ブラウザでプレビュー（Remotion Studio）
+npm run voice -- sample       # ナレーション生成（VOICEVOX アプリを起動しておく）
 npm run still -- sample --main 4 13 22   # 本編 t=4,13,22 秒の静止画 → out/stills/
 npm run render -- sample      # 書き出し → out/sample.mp4
 ```

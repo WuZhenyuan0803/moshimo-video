@@ -48,6 +48,33 @@ export interface Caption {
   sub?: string;
   /** 表示秒数（省略時は次の字幕まで） */
   dur?: number;
+  /**
+   * ナレーションで読み上げる文（台本）。省略時は字幕の文字をそのまま読む。
+   * 読み間違えやすい語はここでカナに（例「100dB」→「100デシベル」）。false で読まない。
+   */
+  say?: string | false;
+}
+
+/** ナレーション音声の設定（VOICEVOX） */
+export interface VoiceDef {
+  /** VOICEVOX の話者ID。青山龍星：13=ノーマル 81=熱血 82=不機嫌 83=喜び 84=しっとり 85=かなしみ 86=囁き */
+  speaker: number;
+  /** 動画内に出すクレジット（VOICEVOX の利用規約で必須） */
+  credit: string;
+  speedScale?: number; // 話速（既定1.1）
+  pitchScale?: number;
+  intonationScale?: number;
+  volumeScale?: number;
+  /** 字幕の間隔に収まらない時に自動で上げてよい話速の上限（既定1.35） */
+  maxSpeed?: number;
+  /** ナレーション中にBGMを下げる割合（既定0.4 = 40%に） */
+  duck?: number;
+}
+
+/** 字幕を出さずに読み上げだけ入れる行 */
+export interface NarrationLine {
+  t: number;
+  say: string;
 }
 
 export type ShotType =
@@ -218,6 +245,7 @@ export interface ThemeConfig {
     from: number; // 本編のどこを先見せするか
     length: number; // 何秒見せるか
     caption: string; // 例「{{30分後}}、この街は…」
+    say?: string | false; // 先見せのナレーション（省略時は caption を読む）
     rewindLength?: number; // 巻き戻し演出の長さ（既定1.2秒）
   };
   /** 現象の発生地点（人物の反応方向・逃げる方向・カメラの target に使う） */
@@ -238,7 +266,13 @@ export interface ThemeConfig {
   crowd: CrowdDef;
   world?: WorldDef;
   earth?: EarthDef;
-  ending: {t: number; text: string; sub?: string};
+  ending: {t: number; text: string; sub?: string; say?: string | false};
+  /** タイトルカードの読み上げ（省略時はタイトルを読む。false で読まない） */
+  titleSay?: string | false;
+  /** ナレーション（VOICEVOX）。省略するとナレーションなし */
+  voice?: VoiceDef;
+  /** 字幕に出さない追加のナレーション */
+  narration?: NarrationLine[];
   /** テーマ固有の3Dオブジェクト（発生源の装置、エフェクトなど） */
   Effects?: React.FC<EffectsProps>;
 }

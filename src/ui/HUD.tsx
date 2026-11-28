@@ -227,3 +227,8 @@ export const whipFilter = (shot: Shot, local: number) => {
 };
 
 export {MINCHO, outline};
+
+/** 音声クレジット（VOICEVOX の利用規約で表記が必要） */
+export const VoiceCredit: React.FC<{text: string}> = ({text: t}) => (
+  <div style={{position: 'absolute', left: SAFE_X, bottom: 56, ...text(26, 600), opacity: 0.85}}>{t}</div>
+);

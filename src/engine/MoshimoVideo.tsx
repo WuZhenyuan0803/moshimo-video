@@ -3,9 +3,9 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
-import {AudioTrack} from '../audio/AudioTrack';
+import {AudioTrack, useVoiceManifest} from '../audio/AudioTrack';
 import {cameraAt} from '../camera/shots';
-import {EndingCard, HUD, RewindOverlay, TeaserOverlay, TitleCard, TransitionOverlay, whipFilter} from '../ui/HUD';
+import {EndingCard, HUD, VoiceCredit, RewindOverlay, TeaserOverlay, TitleCard, TransitionOverlay, whipFilter} from '../ui/HUD';
 import {hash1} from './math';
 import {Scene3D} from './Scene3D';
 import {buildSim, frameAt} from './simulation';
@@ -25,6 +25,7 @@ export const getSim = (theme: ThemeConfig) => {
 export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
   const frame = useCurrentFrame();
   const sim = useMemo(() => getSim(theme), [theme]);
+  const voice = useVoiceManifest(theme);
   const m = mapFrame(theme, frame);
   const f = frameAt(sim, m.t);
   const cam = cameraAt(sim, m.t, f.shake, f);
@@ -50,7 +51,8 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
       {rewinding ? <RewindOverlay progress={m.progress} frame={frame} /> : null}
       {m.segment === 'main' ? <TitleCard theme={theme} t={m.t} /> : null}
       {m.segment === 'main' ? <EndingCard theme={theme} t={m.t} /> : null}
-      <AudioTrack theme={theme} />
+      <AudioTrack theme={theme} voice={voice} />
+      {theme.voice ? <VoiceCredit text={theme.voice.credit} /> : null}
     </AbsoluteFill>
   );
 };

@@ -114,7 +114,7 @@ export interface Solid {
  * 途中に建物・小物・車・人があれば、その手前までカメラを寄せる。
  * → 壁しか映らない／人の体の中にカメラが入る、を防ぐ。
  */
-export const springArm = (look: [number, number, number], pos: [number, number, number], solids: Solid[], minDist = 1.2): [number, number, number] => {
+export const springArm = (look: [number, number, number], pos: [number, number, number], solids: Solid[], minDist = 1.2, skipNear = 0.5): [number, number, number] => {
   const dx = pos[0] - look[0];
   const dy = pos[1] - look[1];
   const dz = pos[2] - look[2];
@@ -132,7 +132,8 @@ export const springArm = (look: [number, number, number], pos: [number, number, 
   const near = list.filter((b) => b.x1 > minX && b.x0 < maxX && b.z1 > minZ && b.z0 < maxZ && b.h > minY - 1);
   if (near.length === 0) return pos;
   const step = Math.max(0.15, L / 300);
-  for (let s = step; s <= L + 0.3; s += step) {
+  // 被写体のすぐ近く（skipNear 以内）は判定しない：群衆の中の人を撮る時に隣の人で詰まらないように
+  for (let s = Math.max(step, skipNear); s <= L + 0.3; s += step) {
     const k = Math.min(s, L) / L;
     const x = look[0] + dx * k;
     const y = look[1] + dy * k;
