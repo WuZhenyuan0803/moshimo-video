@@ -90,3 +90,13 @@ t と metrics から形を決める（状態を持たない）ように書くと
 1. `npm run still -- <id> --main 4 10 20 …` で情報量が多い瞬間を静止画で確認
 2. 問題があれば直す（共通の問題なら共通部品側 → docs/FIXES.md に記録）
 3. `npm run render -- <id>`
+
+## ナレーション音声を外部で作って取り込む
+VOICEVOX アプリが使えない環境では、別の場所で作った音声を取り込めます。
+1. `npm run voice:list -- <id>` で行の一覧（ID・使える秒数・読み上げ文）を確認
+2. 各行の音声を `<ID>.wav`（例：`cap3.wav`）という名前で用意する
+   - ブラウザだけで作る場合：`scripts/browser/tts-quest-zip.js`（TTS Quest 経由で全行を作って zip でダウンロード）
+3. `npm run voice:import -- <id> <フォルダ or zip>`
+   - 話速はテーマの設定に合わせて調整、収まらない行は自動で速める／後ろへずらす
+4. 映像を先に書き出してあるなら `npm run render -- <id> --audio-only` で音声だけ差し替え（数分）
+   - その場合はテーマの voice に `showCredit: 'always'` を付けておくと、映像のクレジット表示も最初から入る

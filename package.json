@@ -9,7 +9,9 @@
     "render": "node scripts/render.mjs",
     "voice": "tsx scripts/voice.ts",
     "still": "node scripts/still.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "voice:import": "tsx scripts/voice-import.ts",
+    "voice:list": "tsx scripts/voice-list.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^8.18.0",
