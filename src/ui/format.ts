@@ -6,7 +6,8 @@ export const formatJa = (v: number, decimals = 0) => {
   const a = Math.abs(v);
   const sign = v < 0 ? '-' : '';
   const fix = (x: number, d: number) => x.toLocaleString('ja-JP', {minimumFractionDigits: d, maximumFractionDigits: d});
-  if (a >= 1e12) return sign + fix(a / 1e12, 1) + '兆';
+  if (a >= 1e16) return sign + fix(a / 1e16, a >= 1e17 ? 0 : 1) + '京';
+  if (a >= 1e12) return sign + fix(a / 1e12, a >= 1e14 ? 0 : 1) + '兆';
   if (a >= 1e8) return sign + fix(a / 1e8, a >= 1e10 ? 0 : 1) + '億';
   if (a >= 1e4) return sign + fix(a / 1e4, a >= 1e6 ? 0 : 1) + '万';
   return sign + fix(a, decimals);

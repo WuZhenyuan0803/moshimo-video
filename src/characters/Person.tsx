@@ -36,7 +36,8 @@ const Limb: React.FC<{len: number; g: THREE.BufferGeometry; m: THREE.Material}> 
   <mesh geometry={g} material={m} position={[0, -len / 2, 0]} scale={[1, len / (1 + 0.11), 1]} castShadow />
 );
 
-export const Person: React.FC<{p: PersonState; time: number; hero?: boolean; groundY?: number}> = ({p, time, hero, groundY = 0}) => {
+/** held：右手に持たせる小物（ドーナツ・スマホ・旗など。手のひらの位置が原点） */
+export const Person: React.FC<{p: PersonState; time: number; hero?: boolean; groundY?: number; held?: React.ReactNode}> = ({p, time, hero, groundY = 0, held}) => {
   const pose = computePose(p, time);
   const py = pelvisHeight(pose);
   const m = useMemo(
@@ -62,6 +63,7 @@ export const Person: React.FC<{p: PersonState; time: number; hero?: boolean; gro
         <Limb len={BODY.foreArm} g={geo.arm} m={m.skin} />
         <mesh geometry={geo.hand} material={m.skin} position={[0, -BODY.foreArm - 0.02, 0]} />
         {phone && pose.phone > 0.3 ? <mesh geometry={geo.phone} material={m.phone} position={[0, -BODY.foreArm - 0.06, 0.04]} rotation={[0.2, 0, 0]} /> : null}
+        {phone && held ? <group position={[0, -BODY.foreArm - 0.06, 0.03]}>{held}</group> : null}
       </group>
     </group>
   );

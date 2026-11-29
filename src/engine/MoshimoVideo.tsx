@@ -57,7 +57,7 @@ export const MoshimoVideo: React.FC<{theme: ThemeConfig}> = ({theme}) => {
       {m.segment === 'main' ? <EndingCard theme={theme} t={m.t} /> : null}
       {outro ? <EndCard local={m.local} voiceCredit={outroVoice} /> : null}
       <AudioTrack theme={theme} voice={voice} outroVoice={outroVoice} />
-      {theme.voice && voice && !outro ? <VoiceCredit text={theme.voice.credit} /> : null}
+      {theme.voice && (voice || theme.voice.showCredit === 'always') && !outro ? <VoiceCredit text={theme.voice.credit} /> : null}
     </AbsoluteFill>
   );
 };

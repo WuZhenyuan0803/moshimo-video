@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {latLonToVec, EARTH_R} from '../camera/shots';
 import {mulberry32, sample} from '../engine/math';
 import type {EarthDef} from '../engine/types';
-import {cloudTexture, earthTexture} from './textures';
+import {cloudTexture, earthTexture, landMaskTexture} from './textures';
 
 const atmoVert = `varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`;
 const atmoFrag = `varying vec3 vN; varying vec3 vV; uniform vec3 color; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); gl_FragColor = vec4(color, f*0.9); }`;
@@ -34,6 +34,17 @@ const Hotspot: React.FC<{lat: number; lon: number; radiusDeg: number; color: str
         <meshBasicMaterial color={color} toneMapped={false} />
       </mesh>
     </group>
+  );
+};
+
+/** 陸地だけを色で覆う（雲の下） */
+const LandCover: React.FC<{color: string; amount: number}> = ({color, amount}) => {
+  const map = useMemo(() => landMaskTexture(), []);
+  return (
+    <mesh>
+      <sphereGeometry args={[EARTH_R * 1.004, 128, 64]} />
+      <meshStandardMaterial map={map} color={color} transparent opacity={Math.min(1, amount)} alphaTest={0.01} roughness={0.6} depthWrite={false} />
+    </mesh>
   );
 };
 
@@ -79,6 +90,7 @@ export const EarthStage: React.FC<{t: number; def?: EarthDef}> = ({t, def}) => {
       <mesh material={atmo}>
         <sphereGeometry args={[EARTH_R * 1.12, 64, 32]} />
       </mesh>
+      {def?.landCover && sample(def.landCover.amount, t) > 0.005 ? <LandCover color={def.landCover.color} amount={sample(def.landCover.amount, t)} /> : null}
       {def ? <Hotspot lat={def.lat} lon={def.lon} radiusDeg={sample(def.spread, t)} color={def.color ?? '#ffb020'} t={t} /> : null}
       </group>
       {col > 0.02 ? (

@@ -61,6 +61,11 @@ export interface VoiceDef {
   speaker: number;
   /** 動画内に出すクレジット（VOICEVOX の利用規約で必須） */
   credit: string;
+  /**
+   * 'always' にすると音声の有無に関係なくクレジットを出す。
+   * 映像を先に書き出し、あとから音声だけ差し替える（render --audio-only）時に使う
+   */
+  showCredit?: 'auto' | 'always';
   speedScale?: number; // 話速（既定1.1）
   pitchScale?: number;
   intonationScale?: number;
@@ -159,7 +164,9 @@ export type ReactionType =
   | 'point' // 指さす
   | 'surprised' // のけぞる
   | 'heavy' // 体が重そうに背中を丸める
-  | 'crawl'; // 四つんばいで這う
+  | 'crawl' // 四つんばいで這う
+  | 'eat' // 右手の物を口へ運ぶ
+  | 'throw'; // 右手の物を投げる
 
 export type Who = 'all' | 'hero' | 'crowd';
 
@@ -192,8 +199,24 @@ export interface HeroWaypoint {
   z: number;
 }
 
+/** 主人公が右手に持つ小物（投げることもできる） */
+export interface HeldItemDef {
+  /** 小物の3Dモデル（原点が持ち手。だいたい 10〜20cm の大きさ） */
+  Model: React.FC;
+  /** 投げる時刻（省略時はずっと持っている） */
+  throwAt?: number;
+  /** 落ちる地点 */
+  to?: Vec3;
+  /** 飛んでいる秒数（既定0.9） */
+  flight?: number;
+  /** 投げる高さ（放物線の頂点の高さ・既定3m） */
+  arc?: number;
+}
+
 export interface HeroDef {
   name: string;
+  /** 右手に持つ小物 */
+  item?: HeldItemDef;
   shirt: string;
   pants?: string;
   hair?: string;
@@ -218,6 +241,8 @@ export interface WorldDef {
   sky?: Track;
   /** 車の流れ 0..1 */
   traffic?: Track;
+  /** false でメイン通りの走行車を置かない（路上駐車は残る） */
+  cars?: boolean;
   /** 建物・小物を置かない領域（テーマ固有オブジェクト用）。当たり判定にもなる */
   reserve?: {x: number; z: number; w: number; d: number}[];
 }
@@ -244,8 +269,10 @@ export interface EarthDef {
   lat: number;
   lon: number;
   /** 影響範囲の角度半径（度）の推移 */
-  spread: Track;
+  spread?: Track;
   color?: string;
+  /** 陸地だけを色で覆う（例：生き物で埋め尽くされる）。amount は 0..1 */
+  landCover?: {color: string; amount: Track};
   /** 地球が影響の中心へ向かって縮む割合（0..1） */
   collapse?: Track;
 }

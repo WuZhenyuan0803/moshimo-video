@@ -12,9 +12,9 @@ import {fieldAt, localStrength} from './field';
 import type {ReactionType, ThemeConfig, Vec3, Who} from './types';
 
 export const DT = 1 / 30;
-export const ALL_REACTIONS: ReactionType[] = ['coverEars', 'flinch', 'crouch', 'lookUp', 'panic', 'cheer', 'phone', 'shield', 'point', 'surprised', 'heavy', 'crawl'];
+export const ALL_REACTIONS: ReactionType[] = ['coverEars', 'flinch', 'crouch', 'lookUp', 'panic', 'cheer', 'phone', 'shield', 'point', 'surprised', 'heavy', 'crawl', 'eat', 'throw'];
 /** 歩くのを止めないリアクション */
-const NON_STOPPING: ReactionType[] = ['lookUp', 'panic'];
+const NON_STOPPING: ReactionType[] = ['lookUp', 'panic', 'eat', 'throw'];
 /** 発生源の方を向くリアクション */
 const FACE_SOURCE: ReactionType[] = ['lookUp', 'phone', 'point', 'cheer', 'surprised', 'shield', 'flinch'];
 

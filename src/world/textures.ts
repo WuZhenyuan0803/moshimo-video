@@ -123,3 +123,32 @@ export const cloudTexture = () =>
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   });
+
+/** 陸地だけ白・海は透明のマスク（陸地を何かで覆う表現に使う） */
+export const landMaskTexture = () =>
+  memo('landmask', () => {
+    const W = 2048;
+    const H = 1024;
+    const [c, g] = canvas(W, H);
+    g.clearRect(0, 0, W, H);
+    const proj = geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]);
+    const path = geoPath(proj, g);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const land = feature(land50 as any, (land50 as any).objects.land);
+    g.beginPath();
+    path(land as never);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    // ざらざらした質感（群れ・集まりに見えるように）
+    const r = mulberry32(13);
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 60000; i++) {
+      const v = 120 + Math.floor(r() * 135);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(r() * W, r() * H, 2, 2);
+    }
+    g.globalCompositeOperation = 'source-over';
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });

@@ -84,6 +84,14 @@ const REACTION_POSES: Record<ReactionType, {pose: (time: number, seed: number) =
     legs: true,
   },
   point: {pose: () => ({headPitch: 0.25, shFlexR: 1.65, shAbdR: 0.05, elbowR: 0.05, shFlexL: 0.1, elbowL: 0.3})},
+  eat: {pose: () => ({headPitch: -0.05, shFlexR: 1.75, shAbdR: -0.35, elbowR: 2.35})},
+  throw: {
+    pose: (tm) => {
+      // 振りかぶって前へ（反応の時間内で腕が大きく前へ振れる）
+      const k = (Math.sin(tm * 9) + 1) / 2;
+      return {lean: 0.15, shFlexR: 2.9 - k * 1.6, shAbdR: 0.2, elbowR: 0.9 - k * 0.7, hipL: 0.3, kneeL: 0.3};
+    },
+  },
   heavy: {
     pose: (tm, s) => ({lean: 0.42, headPitch: -0.45, shFlexL: 0.15, shFlexR: 0.15, shAbdL: 0.02, shAbdR: 0.02, elbowL: 0.15, elbowR: 0.15, hipL: 0.3 + noise1(tm, s) * 0.05, hipR: 0.3, kneeL: 0.55, kneeR: 0.55}),
     legs: true,

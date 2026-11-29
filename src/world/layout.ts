@@ -374,7 +374,7 @@ export const buildLayout = (world: WorldDef | undefined): Layout => {
   // 同じ車線は同じ速度・十分な車間で配置するので追突・貫通しない。
   const cars: Car[] = [];
   const LOOP = 400;
-  for (const lane of [1.0, 3.0, -1.0, -3.0]) {
+  for (const lane of world?.cars === false ? [] : [1.0, 3.0, -1.0, -3.0]) {
     const dir: 1 | -1 = lane < 0 ? 1 : -1;
     const speed = R(7.5, 10.5);
     let off = R(0, 20);
@@ -402,4 +402,14 @@ export const buildLayout = (world: WorldDef | undefined): Layout => {
     {axis: 'z', side: -1},
   ];
   return {prims, obstacles, buildings, cars, sidewalks};
+};
+
+/** 地面の高さ（歩道は車道より 12cm 高い）。人や生き物の足が歩道にめり込まないように使う */
+export const SIDEWALK_TOP = 0.12;
+export const groundY = (x: number, z: number) => {
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  if (az < ROAD || ax < ROAD) return 0; // 車道（交差点を含む）
+  if (az <= WALK || ax <= WALK) return SIDEWALK_TOP; // 歩道
+  return 0;
 };
